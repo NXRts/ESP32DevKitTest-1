@@ -1,4 +1,4 @@
-"""Uploader tahan-noise untuk ESP32: pecah frames.bin per 16 KB dengan auto-retry."""
+"""Uploader tahan-noise untuk ESP32: upload semua fitur + pecah frames.bin per 16 KB."""
 
 import math
 import os
@@ -9,7 +9,7 @@ import time
 
 PORT = "/dev/ttyUSB0"
 PYTHON = os.path.join(".venv", "bin", "python")
-CHUNK_SIZE = 16 * 1024  # 16 KB per chunk (~3 detik)
+CHUNK_SIZE = 16 * 1024  # 16 KB per chunk
 MAX_RETRIES = 5
 
 
@@ -39,6 +39,8 @@ def main():
     print(f"Total frames.bin: {len(data)} byte -> {total_chunks} bagian (@16 KB)")
 
     run_mpremote(["fs", "mkdir", ":love_me_not"])
+    run_mpremote(["fs", "mkdir", ":JamDigital"])
+    run_mpremote(["fs", "mkdir", ":AnimasiMata"])
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for idx in range(total_chunks):
@@ -65,18 +67,21 @@ def main():
     )
     run_with_retry(["exec", merge_code], "gabung frames.bin")
 
-    print("Upload script Python & driver OLED...")
+    print("Upload modul fitur, driver OLED, main.py, dan sinkronisasi RTC...")
     run_with_retry(
         [
             "fs", "cp", "love_me_not/__init__.py", ":love_me_not/__init__.py",
+            "+", "fs", "cp", "JamDigital/__init__.py", ":JamDigital/__init__.py",
+            "+", "fs", "cp", "AnimasiMata/__init__.py", ":AnimasiMata/__init__.py",
             "+", "fs", "cp", "ssd1306.py", ":ssd1306.py",
             "+", "fs", "cp", "sh1106.py", ":sh1106.py",
             "+", "fs", "cp", "main.py", ":main.py",
+            "+", "rtc", "--set",
             "+", "reset",
         ],
-        "upload script & reset",
+        "upload modul & reset",
     )
-    print("SELESAI! ESP32 sudah di-reset dan animasi siap berjalan.")
+    print("SELESAI! Semua fitur sudah ter-upload dan ESP32 sudah di-reset.")
 
 
 if __name__ == "__main__":
