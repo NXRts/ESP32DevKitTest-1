@@ -5,8 +5,8 @@ from machine import RTC  # type: ignore
 
 # --- KONFIGURASI ---
 # Isi WiFi jika ingin sinkronisasi waktu otomatis via NTP (kosongkan untuk mode offline RTC)
-WIFI_SSID = ""
-WIFI_PASSWORD = ""
+WIFI_SSID = "WITH"
+WIFI_PASSWORD = "12345678"
 UTC_OFFSET_HOURS = 7  # WIB = UTC+7
 
 # Waktu awal fallback jika mode offline / WiFi gagal (YYYY, MM, DD, HH, MM, SS)
@@ -89,14 +89,45 @@ def _draw_yellow_header(oled, day_name, synced, pulse):
     oled.hline(0, 15, 128, 1)
 
 
+def _ntp_get_utc_epoch():
+    """Ambil timestamp UTC dari server NTP via UDP socket (tanpa bergantung modul ntptime)."""
+    import socket  # type: ignore
+    import struct
+
+    ntp_delta = 3155673600 if time.gmtime(0)[0] == 2000 else 2208988800
+    hosts = ("time.google.com", "time.cloudflare.com", "pool.ntp.org")
+    query = bytearray(48)
+    query[0] = 0x1B
+
+    for host in hosts:
+        s = None
+        try:
+            addr = socket.getaddrinfo(host, 123)[0][-1]
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(3)
+            s.sendto(query, addr)
+            msg = s.recv(48)
+            val = struct.unpack("!I", msg[40:44])[0]
+            return val - ntp_delta
+        except Exception as e:
+            print("NTP error", host, ":", e)
+        finally:
+            if s is not None:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+    return None
+
+
 def _try_sync_ntp(oled):
     """Sinkronkan waktu via WiFi + NTP jika WIFI_SSID diisi."""
     if not WIFI_SSID:
         return False
 
+    wlan = None
     try:
         import network  # type: ignore
-        import ntptime  # type: ignore
 
         oled.fill(0)
         oled.text("Sync WiFi...", 16, 4, 1)
@@ -104,19 +135,47 @@ def _try_sync_ntp(oled):
         oled.show()
 
         wlan = network.WLAN(network.STA_IF)
+        wlan.active(False)
+        time.sleep_ms(100)
         wlan.active(True)
-        if not wlan.isconnected():
-            wlan.connect(WIFI_SSID, WIFI_PASSWORD)
-            for _ in range(20):
-                if wlan.isconnected():
-                    break
-                time.sleep_ms(500)
+        wlan.connect(WIFI_SSID, WIFI_PASSWORD)
 
-        if wlan.isconnected():
-            ntptime.settime()
+        for _ in range(24):  # maks 12 detik
+            if wlan.isconnected() and wlan.ifconfig()[0] != "0.0.0.0":
+                break
+            time.sleep_ms(500)
+
+        if not (wlan.isconnected() and wlan.ifconfig()[0] != "0.0.0.0"):
+            print("WiFi gagal konek ke:", WIFI_SSID)
+            oled.fill(0)
+            oled.text("WiFi Gagal!", 16, 4, 1)
+            oled.text("Pakai RTC lokal", 4, 28, 1)
+            oled.show()
+            time.sleep_ms(1200)
+            return False
+
+        utc_sec = _ntp_get_utc_epoch()
+        if utc_sec is not None:
+            yr, mo, dy, hr, mn, sc, wday, _ = time.localtime(
+                utc_sec + UTC_OFFSET_HOURS * 3600
+            )
+            RTC().datetime((yr, mo, dy, wday, hr, mn, sc, 0))
             return True
-    except Exception:
-        pass
+
+        oled.fill(0)
+        oled.text("NTP Gagal!", 20, 4, 1)
+        oled.text("Cek internet HP", 4, 28, 1)
+        oled.show()
+        time.sleep_ms(1200)
+    except Exception as e:
+        print("Sync error:", e)
+    finally:
+        if wlan is not None:
+            try:
+                wlan.disconnect()
+                wlan.active(False)
+            except Exception:
+                pass
     return False
 
 
@@ -130,7 +189,6 @@ def _ensure_rtc_initialized(oled):
     # Jika tahun RTC masih default (< 2024), isi dengan DEFAULT_DATETIME
     if now[0] < 2024:
         yr, mo, dy, hr, mn, sc = DEFAULT_DATETIME
-        # Hitung offset agar time.localtime() langsung menampilkan waktu lokal
         rtc.datetime((yr, mo, dy, 0, hr, mn, sc, 0))
     return False
 
@@ -143,14 +201,13 @@ def play(oled, should_stop=None):
         should_stop: Opsional callable () -> bool untuk keluar dari loop.
     """
     synced = _ensure_rtc_initialized(oled)
-    tz_offset = UTC_OFFSET_HOURS * 3600 if synced else 0
     last_sec = -1
 
     while True:
         if should_stop is not None and should_stop():
             break
 
-        yr, mo, dy, hr, mn, sc, wday, _ = time.localtime(time.time() + tz_offset)
+        yr, mo, dy, hr, mn, sc, wday, _ = time.localtime()
         if sc != last_sec:
             last_sec = sc
             day_name = DAYS[wday] if 0 <= wday < 7 else "Today"
