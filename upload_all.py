@@ -76,6 +76,7 @@ def main():
     run_mpremote(["fs", "mkdir", ":love_me_not"], timeout=10)
     run_mpremote(["fs", "mkdir", ":JamDigital"], timeout=10)
     run_mpremote(["fs", "mkdir", ":AnimasiMata"], timeout=10)
+    run_mpremote(["fs", "mkdir", ":CuacaLive"], timeout=10)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for idx in range(total_chunks):
@@ -134,6 +135,8 @@ def main():
             "fs", "cp", "love_me_not/__init__.py", ":love_me_not/__init__.py",
             "+", "fs", "cp", "JamDigital/__init__.py", ":JamDigital/__init__.py",
             "+", "fs", "cp", "AnimasiMata/__init__.py", ":AnimasiMata/__init__.py",
+            "+", "fs", "cp", "CuacaLive/__init__.py", ":CuacaLive/__init__.py",
+            "+", "fs", "cp", "wifi_helper.py", ":wifi_helper.py",
             "+", "fs", "cp", "ssd1306.py", ":ssd1306.py",
             "+", "fs", "cp", "sh1106.py", ":sh1106.py",
             "+", "fs", "cp", "main.py", ":main.py",

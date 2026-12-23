@@ -7,6 +7,7 @@ Kumpulan fitur tampilan OLED 128×64 (I2C Dual-Color) untuk ESP32 menggunakan Mi
 - **`love_me_not/`** — Pemutar animasi OLED *Love Me Not* (370 frame dari `frames.bin`).
 - **`JamDigital/`** — Jam digital 7-segmen + tanggal + status bar (mendukung mode offline RTC dan sinkronisasi WiFi NTP `UTC+7`).
 - **`AnimasiMata/`** — Animasi mata robot prosedural (*auto-blink*, melirik acak, dan 7 ekspresi otomatis).
+- **`CuacaLive/`** — Weather Station Live via Open-Meteo (suhu, kelembaban, kondisi cuaca, dan ikon beranimasi).
 - **`Music_Player/`** — *(Dalam pengembangan)* Pemutar musik dengan DFPlayer Mini & MicroSD.
 
 ## Wiring (ESP32 → OLED I2C 128×64)
