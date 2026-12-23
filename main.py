@@ -5,6 +5,7 @@ from machine import Pin, SoftI2C, I2C  # type: ignore
 import love_me_not
 import JamDigital
 import AnimasiMata
+import CuacaLive
 
 # --- KONFIGURASI HARDWARE ---
 # Ganti ke "SH1106" jika tampilan OLED bergeser/bergaris
@@ -89,6 +90,7 @@ def main():
         love_me_not.play,
         JamDigital.play,
         AnimasiMata.play,
+        CuacaLive.play,
     ]
     idx = 0
 

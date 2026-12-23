@@ -2,11 +2,10 @@
 
 import time
 from machine import RTC  # type: ignore
+from wifi_helper import WIFI_LIST, connect_wifi, disconnect_wifi
 
 # --- KONFIGURASI ---
-# Isi WiFi jika ingin sinkronisasi waktu otomatis via NTP (kosongkan untuk mode offline RTC)
-WIFI_SSID = "WITH"
-WIFI_PASSWORD = "12345678"
+# Daftar WiFi diatur di wifi_helper.py (WIFI_LIST)
 UTC_OFFSET_HOURS = 7  # WIB = UTC+7
 
 # Waktu awal fallback jika mode offline / WiFi gagal (YYYY, MM, DD, HH, MM, SS)
@@ -121,32 +120,15 @@ def _ntp_get_utc_epoch():
 
 
 def _try_sync_ntp(oled):
-    """Sinkronkan waktu via WiFi + NTP jika WIFI_SSID diisi."""
-    if not WIFI_SSID:
+    """Sinkronkan waktu via WiFi + NTP jika WIFI_LIST terisi."""
+    if not WIFI_LIST:
         return False
 
     wlan = None
     try:
-        import network  # type: ignore
-
-        oled.fill(0)
-        oled.text("Sync WiFi...", 16, 4, 1)
-        oled.text(WIFI_SSID[:15], 4, 28, 1)
-        oled.show()
-
-        wlan = network.WLAN(network.STA_IF)
-        wlan.active(False)
-        time.sleep_ms(100)
-        wlan.active(True)
-        wlan.connect(WIFI_SSID, WIFI_PASSWORD)
-
-        for _ in range(24):  # maks 12 detik
-            if wlan.isconnected() and wlan.ifconfig()[0] != "0.0.0.0":
-                break
-            time.sleep_ms(500)
-
-        if not (wlan.isconnected() and wlan.ifconfig()[0] != "0.0.0.0"):
-            print("WiFi gagal konek ke:", WIFI_SSID)
+        wlan, ssid = connect_wifi(oled, title="Sync WiFi...")
+        if ssid is None:
+            print("WiFi gagal konek ke daftar WIFI_LIST")
             oled.fill(0)
             oled.text("WiFi Gagal!", 16, 4, 1)
             oled.text("Pakai RTC lokal", 4, 28, 1)
@@ -164,18 +146,13 @@ def _try_sync_ntp(oled):
 
         oled.fill(0)
         oled.text("NTP Gagal!", 20, 4, 1)
-        oled.text("Cek internet HP", 4, 28, 1)
+        oled.text("Cek internet", 4, 28, 1)
         oled.show()
         time.sleep_ms(1200)
     except Exception as e:
         print("Sync error:", e)
     finally:
-        if wlan is not None:
-            try:
-                wlan.disconnect()
-                wlan.active(False)
-            except Exception:
-                pass
+        disconnect_wifi(wlan)
     return False
 
 
