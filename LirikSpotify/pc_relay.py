@@ -14,7 +14,7 @@ LRC_LINE_RE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\](.*)")
 
 
 def _list_mpris_players():
-    """Cari media player MPRIS aktif di D-Bus session (prioritaskan Spotify)."""
+    """Cari semua player MPRIS aktif di D-Bus session (prioritaskan Spotify app)."""
     out = subprocess.check_output(
         [
             "gdbus", "call", "--session",
@@ -55,8 +55,13 @@ def _get_mpris_state(bus_name):
     artist_m = re.search(r"'xesam:artist':\s*<\['([^']*)'", out)
     artist = artist_m.group(1) if artist_m else ""
 
+    url_m = re.search(r"'xesam:url':\s*<'([^']*)'>", out)
+    url = url_m.group(1) if url_m else ""
+
     len_m = re.search(r"'mpris:length':\s*<(?:uint64\s+|int64\s+)?(\d+)>", out)
     dur_sec = (int(len_m.group(1)) / 1_000_000.0) if len_m else 0.0
+
+    is_spotify = ("spotify" in bus_name.lower()) or ("spotify.com" in url.lower())
 
     return {
         "status": status,
@@ -64,6 +69,7 @@ def _get_mpris_state(bus_name):
         "dur": dur_sec,
         "title": title,
         "artist": artist,
+        "is_spotify": is_spotify,
     }
 
 
@@ -136,18 +142,37 @@ def main():
 
     cache = {}
     last_sent = None
+    last_spotify = None
+    last_seen_ts = time.monotonic()
     print(f"Relay aktif -> UDP {args.ip}:{UDP_PORT} (putar Spotify di PC Anda, Ctrl+C untuk berhenti)")
 
     while True:
         try:
+            now_mono = time.monotonic()
             players = _list_mpris_players()
             state = None
             for p in players:
                 st = _get_mpris_state(p)
-                if st["title"]:
+                if st["is_spotify"] and st["title"]:
                     state = st
                     if st["status"] == "Playing":
                         break
+
+            if state is not None:
+                last_spotify = dict(state)
+                last_seen_ts = now_mono
+            elif last_spotify is not None:
+                # Jika browser MPRIS diambil alih tab lain (misal YouTube) saat Spotify
+                # masih jalan di background, lanjutkan estimasi posisi lirik Spotify.
+                if last_spotify["status"] == "Playing":
+                    est_pos = last_spotify["pos"] + (now_mono - last_seen_ts)
+                    if last_spotify["dur"] > 0 and est_pos >= last_spotify["dur"]:
+                        last_spotify = None
+                    else:
+                        state = dict(last_spotify)
+                        state["pos"] = est_pos
+                else:
+                    state = last_spotify
 
             if not state:
                 payload = {"t": "Tidak ada lagu", "l": "Putar Spotify di PC", "n": "", "p": 0}
