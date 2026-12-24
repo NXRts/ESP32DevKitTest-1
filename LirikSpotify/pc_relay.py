@@ -6,11 +6,45 @@ import re
 import socket
 import subprocess
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 
+try:
+    import pykakasi  # type: ignore
+    _KAKASI = pykakasi.kakasi()
+except ImportError:
+    _KAKASI = None
+
 UDP_PORT = 5005
 LRC_LINE_RE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\](.*)")
+JP_CHAR_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
+
+
+def _to_oled_ascii(text):
+    """Konversi Kanji/Hiragana/Katakana ke Romaji & rapikan ke ASCII untuk OLED."""
+    if not text:
+        return ""
+    replacements = (
+        ("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"'),
+        ("「", '"'), ("」", '"'), ("『", '"'), ("』", '"'),
+        ("、", ", "), ("。", ". "), ("〜", "~"), ("～", "~"),
+        ("・", " "), ("　", " "), ("–", "-"), ("—", "-"),
+    )
+    for src, dst in replacements:
+        text = text.replace(src, dst)
+
+    if _KAKASI is not None and JP_CHAR_RE.search(text):
+        parts = []
+        for item in _KAKASI.convert(text):
+            rom = (item.get("hepburn") or item.get("orig") or "").strip()
+            if rom:
+                parts.append(rom)
+        text = " ".join(parts)
+
+    norm = unicodedata.normalize("NFKD", text)
+    ascii_text = norm.encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"\s+", " ", ascii_text).strip()
 
 
 def _list_mpris_players():
@@ -184,7 +218,12 @@ def main():
                 cur_line, nxt_line = _current_lyric(cache[key], state["pos"])
                 pct = int((state["pos"] / state["dur"]) * 100) if state["dur"] > 0 else 0
                 header = f"{state['title']} - {state['artist']}" if state["artist"] else state["title"]
-                payload = {"t": header, "l": cur_line, "n": nxt_line, "p": pct}
+                payload = {
+                    "t": _to_oled_ascii(header),
+                    "l": _to_oled_ascii(cur_line),
+                    "n": _to_oled_ascii(nxt_line),
+                    "p": pct,
+                }
 
             msg = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             if msg != last_sent:
