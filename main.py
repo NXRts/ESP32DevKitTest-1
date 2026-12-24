@@ -6,6 +6,7 @@ import love_me_not
 import JamDigital
 import AnimasiMata
 import CuacaLive
+import LirikSpotify
 
 # --- KONFIGURASI HARDWARE ---
 # Ganti ke "SH1106" jika tampilan OLED bergeser/bergaris
@@ -91,6 +92,7 @@ def main():
         JamDigital.play,
         AnimasiMata.play,
         CuacaLive.play,
+        LirikSpotify.play,
     ]
     idx = 0
 
