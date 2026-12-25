@@ -48,7 +48,7 @@ def _to_oled_ascii(text):
 
 
 def _list_mpris_players():
-    """Cari semua player MPRIS aktif di D-Bus session (prioritaskan Spotify app)."""
+    """Cari semua player MPRIS aktif di D-Bus session (prioritaskan Spotify & Metrolist)."""
     out = subprocess.check_output(
         [
             "gdbus", "call", "--session",
@@ -59,7 +59,15 @@ def _list_mpris_players():
         text=True,
     )
     names = re.findall(r"org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+", out)
-    names.sort(key=lambda n: (0 if "spotify" in n.lower() else 1, n))
+    def _rank(name):
+        low = name.lower()
+        if "spotify" in low:
+            return (0, name)
+        if "metrolist" in low:
+            return (1, name)
+        return (2, name)
+
+    names.sort(key=_rank)
     return names
 
 
@@ -95,7 +103,12 @@ def _get_mpris_state(bus_name):
     len_m = re.search(r"'mpris:length':\s*<(?:uint64\s+|int64\s+)?(\d+)>", out)
     dur_sec = (int(len_m.group(1)) / 1_000_000.0) if len_m else 0.0
 
-    is_spotify = ("spotify" in bus_name.lower()) or ("spotify.com" in url.lower())
+    bus_low = bus_name.lower()
+    is_allowed = (
+        ("spotify" in bus_low)
+        or ("metrolist" in bus_low)
+        or ("spotify.com" in url.lower())
+    )
 
     return {
         "status": status,
@@ -103,7 +116,7 @@ def _get_mpris_state(bus_name):
         "dur": dur_sec,
         "title": title,
         "artist": artist,
-        "is_spotify": is_spotify,
+        "is_allowed": is_allowed,
     }
 
 
@@ -176,9 +189,9 @@ def main():
 
     cache = {}
     last_sent = None
-    last_spotify = None
+    last_player = None
     last_seen_ts = time.monotonic()
-    print(f"Relay aktif -> UDP {args.ip}:{UDP_PORT} (putar Spotify di PC Anda, Ctrl+C untuk berhenti)")
+    print(f"Relay aktif -> UDP {args.ip}:{UDP_PORT} (Spotify / Metrolist, Ctrl+C untuk berhenti)")
 
     while True:
         try:
@@ -187,29 +200,31 @@ def main():
             state = None
             for p in players:
                 st = _get_mpris_state(p)
-                if st["is_spotify"] and st["title"]:
-                    state = st
+                if st["is_allowed"] and st["title"]:
+                    if state is None:
+                        state = st
                     if st["status"] == "Playing":
+                        state = st
                         break
 
             if state is not None:
-                last_spotify = dict(state)
+                last_player = dict(state)
                 last_seen_ts = now_mono
-            elif last_spotify is not None:
-                # Jika browser MPRIS diambil alih tab lain (misal YouTube) saat Spotify
-                # masih jalan di background, lanjutkan estimasi posisi lirik Spotify.
-                if last_spotify["status"] == "Playing":
-                    est_pos = last_spotify["pos"] + (now_mono - last_seen_ts)
-                    if last_spotify["dur"] > 0 and est_pos >= last_spotify["dur"]:
-                        last_spotify = None
+            elif last_player is not None:
+                # Jika browser MPRIS diambil alih tab lain (misal YouTube) saat musik
+                # masih jalan di background, lanjutkan estimasi posisi lirik.
+                if last_player["status"] == "Playing":
+                    est_pos = last_player["pos"] + (now_mono - last_seen_ts)
+                    if last_player["dur"] > 0 and est_pos >= last_player["dur"]:
+                        last_player = None
                     else:
-                        state = dict(last_spotify)
+                        state = dict(last_player)
                         state["pos"] = est_pos
                 else:
-                    state = last_spotify
+                    state = last_player
 
             if not state:
-                payload = {"t": "Tidak ada lagu", "l": "Putar Spotify di PC", "n": "", "p": 0}
+                payload = {"t": "Tidak ada lagu", "l": "Putar Spotify/Metrolist", "n": "", "p": 0}
             else:
                 key = (state["artist"], state["title"])
                 if key not in cache:
