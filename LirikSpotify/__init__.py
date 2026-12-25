@@ -98,10 +98,16 @@ def play(oled, should_stop=None):
                 if data:
                     parsed = json.loads(data.decode("utf-8", "ignore"))
                     if isinstance(parsed, dict):
-                        state["t"] = str(parsed.get("t", state["t"]))
-                        state["l"] = str(parsed.get("l", ""))
-                        state["n"] = str(parsed.get("n", ""))
-                        state["p"] = parsed.get("p", 0)
+                        if parsed.get("clear"):
+                            state["t"] = "Music Standby"
+                            state["l"] = "Putar musik..."
+                            state["n"] = "IP: " + ip
+                            state["p"] = 0
+                        else:
+                            state["t"] = str(parsed.get("t", state["t"]))
+                            state["l"] = str(parsed.get("l", ""))
+                            state["n"] = str(parsed.get("n", ""))
+                            state["p"] = parsed.get("p", 0)
                         dirty = True
             except OSError:
                 pass
@@ -115,19 +121,20 @@ def play(oled, should_stop=None):
             if dirty:
                 dirty = False
                 oled.fill(0)
-                _draw_header(oled, state["t"], state["p"], scroll_tick)
+                if state["t"] or state["l"] or state["n"]:
+                    _draw_header(oled, state["t"], state["p"], scroll_tick)
 
-                lines = _wrap_text(state["l"], max_chars=16, max_lines=3)
-                y = 20
-                for line in lines:
-                    oled.text(line, 0, y, 1)
-                    y += 10
+                    lines = _wrap_text(state["l"], max_chars=16, max_lines=3)
+                    y = 20
+                    for line in lines:
+                        oled.text(line, 0, y, 1)
+                        y += 10
 
-                if state["n"] and len(lines) <= 2:
-                    oled.hline(0, 48, 128, 1)
-                    nxt = _wrap_text(state["n"], max_chars=16, max_lines=1)
-                    if nxt:
-                        oled.text(nxt[0], 0, 52, 1)
+                    if state["n"] and len(lines) <= 2:
+                        oled.hline(0, 48, 128, 1)
+                        nxt = _wrap_text(state["n"], max_chars=16, max_lines=1)
+                        if nxt:
+                            oled.text(nxt[0], 0, 52, 1)
 
                 oled.show()
     finally:

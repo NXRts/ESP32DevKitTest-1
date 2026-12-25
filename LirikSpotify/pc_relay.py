@@ -111,6 +111,7 @@ def _get_mpris_state(bus_name):
     )
 
     return {
+        "bus": bus_name,
         "status": status,
         "pos": pos_sec,
         "dur": dur_sec,
@@ -211,9 +212,13 @@ def main():
                 last_player = dict(state)
                 last_seen_ts = now_mono
             elif last_player is not None:
-                # Jika browser MPRIS diambil alih tab lain (misal YouTube) saat musik
-                # masih jalan di background, lanjutkan estimasi posisi lirik.
-                if last_player["status"] == "Playing":
+                # Hanya pertahankan estimasi jika player berasal dari browser yang masih terbuka
+                # (misal tab YouTube mengambil alih MPRIS). Jika aplikasi Spotify/Metrolist ditutup,
+                # langsung bersihkan layar OLED.
+                last_bus = last_player.get("bus", "").lower()
+                is_browser = any(b in last_bus for b in ("firefox", "chrom", "brave", "opera", "edge"))
+                browser_alive = is_browser and any(p.lower() == last_bus for p in players)
+                if browser_alive and last_player["status"] == "Playing":
                     est_pos = last_player["pos"] + (now_mono - last_seen_ts)
                     if last_player["dur"] > 0 and est_pos >= last_player["dur"]:
                         last_player = None
@@ -221,10 +226,10 @@ def main():
                         state = dict(last_player)
                         state["pos"] = est_pos
                 else:
-                    state = last_player
+                    last_player = None
 
             if not state:
-                payload = {"t": "Tidak ada lagu", "l": "Putar Spotify/Metrolist", "n": "", "p": 0}
+                payload = {"clear": True}
             else:
                 key = (state["artist"], state["title"])
                 if key not in cache:
@@ -245,6 +250,10 @@ def main():
                 sock.sendto(msg, (args.ip, UDP_PORT))
                 last_sent = msg
         except KeyboardInterrupt:
+            try:
+                sock.sendto(b'{"clear":true}', (args.ip, UDP_PORT))
+            except Exception:
+                pass
             break
         except Exception as e:
             print("Relay error:", e)
