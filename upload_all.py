@@ -78,6 +78,7 @@ def main():
     run_mpremote(["fs", "mkdir", ":AnimasiMata"], timeout=10)
     run_mpremote(["fs", "mkdir", ":CuacaLive"], timeout=10)
     run_mpremote(["fs", "mkdir", ":LirikSpotify"], timeout=10)
+    run_mpremote(["fs", "mkdir", ":Music_Player"], timeout=10)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for idx in range(total_chunks):
@@ -138,6 +139,7 @@ def main():
             "+", "fs", "cp", "AnimasiMata/__init__.py", ":AnimasiMata/__init__.py",
             "+", "fs", "cp", "CuacaLive/__init__.py", ":CuacaLive/__init__.py",
             "+", "fs", "cp", "LirikSpotify/__init__.py", ":LirikSpotify/__init__.py",
+            "+", "fs", "cp", "Music_Player/__init__.py", ":Music_Player/__init__.py",
             "+", "fs", "cp", "wifi_helper.py", ":wifi_helper.py",
             "+", "fs", "cp", "ssd1306.py", ":ssd1306.py",
             "+", "fs", "cp", "sh1106.py", ":sh1106.py",
