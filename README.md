@@ -9,7 +9,7 @@ Kumpulan fitur tampilan OLED 128×64 (I2C Dual-Color) untuk ESP32 menggunakan Mi
 - **`AnimasiMata/`** — Animasi mata robot prosedural (*auto-blink*, melirik acak, dan 7 ekspresi otomatis).
 - **`CuacaLive/`** — Weather Station Live via Open-Meteo (suhu, kelembaban, kondisi cuaca, dan ikon beranimasi).
 - **`LirikSpotify/`** — Penampil lirik Spotify tersinkronisasi dari PC Linux (`pc_relay.py`) ke ESP32 via WiFi UDP.
-- **`Music_Player/`** — *(Dalam pengembangan)* Pemutar musik dengan DFPlayer Mini & MicroSD.
+- **`Music_Player/`** — UI Music Player (mode preview/demo siap tes; siap dihubungkan ke DFPlayer Mini & MicroSD).
 
 ## Wiring (ESP32 → OLED I2C 128×64)
 
